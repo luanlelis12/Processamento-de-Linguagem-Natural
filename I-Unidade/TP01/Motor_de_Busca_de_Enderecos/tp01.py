@@ -1,17 +1,20 @@
 import unicodedata
 
+# Discente: Luan Alves Lelis Costa
+# Matricula: 202310352
+
 #-------------------------------------------------------
 # Recebe uma string e computa seus ngramas
 #-------------------------------------------------------
-def computa_ngrama(texto:str, n:int):
+def computa_ngrama(texto:str, n:int) -> set:
+    ngrama = set()
     
-    ngrama = []
-
     # Iteracao sobre a string para gerar os n-gramas
     # N-gramas de tamanho variavel de n ate 1
-    for i in range(len(texto)-n):
-        for j in range(1,n+1):
-            ngrama.append(texto[i:i+j])
+    for i in range(len(texto)):
+        tamanho_max = min(n, len(texto) - i)
+        for j in range(1, tamanho_max + 1):
+            ngrama.add(texto[i:i+j])
 
     # Retorne a lista de n-gramas processados
     return ngrama
@@ -22,44 +25,28 @@ def computa_ngrama(texto:str, n:int):
 #--------------------------------------------------------
 def jaccard(ngrama1:list, ngrama2:list):
     
-    ngrama1 = set(ngrama1)
-    ngrama2 = set(ngrama2)
+    # Previne divisao por zero se ambos os textos forem vazios/invalidos
+    if not ngrama1 and not ngrama2:
+        return 0.0
 
-    uniao = ngrama1 | ngrama2
-    intersecao = ngrama1.intersection(ngrama2)
-
-    tamUniao = len(uniao)
-    tamIntersecao = len(intersecao)
+    intersecao = len(ngrama1 & ngrama2) # Intersecao
+    uniao = len(ngrama1 | ngrama2)      # Uniao
     
-    resultado = tamIntersecao/tamUniao 
-    return resultado
-
-#-------------------------------------------------------
-# Calcula a similaridade entre duas strings usando o jaccard
-#-------------------------------------------------------
-def computa_similaridade(ngrama1:list, ngrama2:list):
-
-    return jaccard(ngrama1, ngrama2)
-
+    return intersecao / uniao
 
 #-------------------------------------------------------
 # Retira os ruidos presentes no texto
 #-------------------------------------------------------
 def remover_ruido(texto:str):
-    
     # Deixa todo o texto em maiusculo
     texto_corrigido = texto.upper()
-
     # Retira os pontos e as virgulas do texto
     texto_corrigido = texto_corrigido.replace(".", "").replace(",", "")
-
     # Transforma o texto em sua forma normalizada e separa os acentos da letra
     texto_corrigido = unicodedata.normalize('NFKD', texto_corrigido)
-
     # Filtra apenas os caracteres que nao sao marcas de combinacao
     texto_corrigido = "".join([c for c in texto_corrigido if not unicodedata.combining(c)])
-
-    return texto_corrigido
+    return texto_corrigido.strip()
 
 def main():
     
@@ -70,30 +57,36 @@ def main():
     n = 3
     # Base de dados 
     db = []
+
+    # Pre-computa e armazena os SETS de n-gramas no banco de dados
     for endereco in lista_de_endereco:
-        endereco = remover_ruido(endereco)
-        db.append((endereco, computa_ngrama(endereco, n)))
+        endereco_limpo = remover_ruido(endereco)
+        db.append((endereco, computa_ngrama(endereco_limpo, n)))
 
     endereco_input = ""
-    while (endereco_input != "-1"):
-        # Receba o input do usuário
+    while True:
         endereco_input = input("Digite um endereço... (ou digite -1 para encerrar) \n")
+
+        if endereco_input == "-1":
+            break
 
         endereco_formalizado = remover_ruido(endereco_input)
 
         endereco_input_ngrama = computa_ngrama(endereco_formalizado, n)
 
-        resultado = "???"
-        valAnterior = 0
+        resultado = "Nenhum resultado encontrado."
+        valAnterior = 0.0
         
-        for endereco in db:
-            valorJaccard = computa_similaridade(endereco_input_ngrama, endereco[1])
-            if (valorJaccard >= valAnterior):
+        for enderecoOriginal, ngramasDB in db:
+            valorJaccard = jaccard(endereco_input_ngrama, ngramasDB)
+            
+            # Usando > garante que manteremos o primeiro match em caso de empates
+            if valorJaccard > valAnterior:
                 valAnterior = valorJaccard
-                resultado = endereco[0]
+                resultado = enderecoOriginal
 
-        if endereco_input!="-1":
-            print(resultado)
+        # Exibe o resultado e o score para você debugar melhor a precisão
+        print(f"Resultado: {resultado}\n")
     
     print("Busca encerrada!")
 
